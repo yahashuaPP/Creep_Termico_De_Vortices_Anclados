@@ -1,0 +1,476 @@
+% =====================================================================
+%  Presentación oral (8 min + 2 de preguntas) -- Física Estadística, USFQ
+%  Creep térmico de vórtices anclados. Compilar con pdfLaTeX (Overleaf).
+%  Figuras de resultados en figuras/ (las mismas del informe).
+%  Los diagramas (estrella, vórtices, glitch, washboard, trabajo futuro)
+%  están dibujados en TikZ/pgfplots aquí mismo: se editan en este archivo.
+%  Diapositivas principales: una figura o una ecuación cada una.
+%  Los números y derivaciones están en el RESPALDO, al final.
+% =====================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[spanish,es-nodecimaldot,es-noshorthands]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{siunitx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,decorations.pathmorphing,calc,shapes.geometric}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\graphicspath{{figuras/}}
+
+% ---------------- Estilo ----------------
+\usetheme{default}
+\definecolor{azul}{RGB}{25,60,110}
+\definecolor{azulc}{RGB}{37,125,224}
+\definecolor{naranja}{RGB}{244,114,48}
+\definecolor{verde}{RGB}{0,184,148}
+\definecolor{violeta}{RGB}{106,76,226}
+\definecolor{gris}{RGB}{110,110,110}
+\definecolor{grisc}{RGB}{225,228,234}
+\setbeamercolor{frametitle}{fg=azul}
+\setbeamercolor{title}{fg=azul}
+\setbeamercolor{structure}{fg=azul}
+\setbeamercolor{alerted text}{fg=naranja}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{itemize items}[circle]
+% Barra superior con las secciones (la actual resaltada)
+\setbeamercolor{section in head/foot}{fg=azul}
+\setbeamertemplate{section in head/foot shaded}[default][35]
+\setbeamertemplate{headline}{%
+  \vskip4pt{\scriptsize\insertsectionnavigationhorizontal{\paperwidth}{\hskip0pt plus1fill}{\hskip0pt plus1fill}}\vskip2pt
+  {\color{grisc}\hrule height 0.6pt}}
+\setbeamertemplate{footline}{\hfill{\color{gris}\scriptsize\insertframenumber}\hspace{1em}\vspace{0.5em}}
+
+\newcommand{\kT}{k_BT}
+\newcommand{\avg}[1]{\langle #1\rangle}
+\newcommand{\nota}[1]{{\color{gris}\scriptsize #1}}
+\newcommand{\frase}[1]{\par\vspace{0.6em}{\centering\large\color{azul} #1\par}}
+
+\title{Creep térmico de vórtices anclados}
+\subtitle{Del superfluido de una estrella de neutrones al escape de Kramers}
+\author{Yahashua Paredes}
+\institute{Física Estadística \\ Universidad San Francisco de Quito}
+\date{Diciembre de 2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% =====================================================================
+\section{Inspiración}
+% =====================================================================
+\begin{frame}{Un púlsar que de pronto acelera}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.75\textwidth,height=5.6cm,
+  axis lines=left, xlabel={$t$ (días)}, ylabel={$\nu-\nu_{\rm pre}(t)$},
+  ytick=\empty, xmin=-120, xmax=420, ymin=-0.15, ymax=1.5,
+  every axis label/.style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[azulc, very thick, domain=-120:0, samples=2] {0};
+  \addplot[azulc, very thick, domain=0:420, samples=120] {1 + 0.35*exp(-x/40) - 0.0009*x};
+  \draw[-{Stealth}, naranja, thick] (axis cs:-15,0) -- (axis cs:-15,1.33)
+     node[midway, left, font=\small]{$\Delta\nu$};
+  \node[font=\scriptsize, gris, anchor=north east] at (axis cs:410,1.48) {esquema};
+\end{axis}
+\end{tikzpicture}
+\frase{¿Qué guarda momento angular y lo suelta de golpe?}
+\end{frame}
+
+% =====================================================================
+\section{La estrella}
+% =====================================================================
+\begin{frame}{Estructura de una estrella de neutrones}
+\centering
+\begin{tikzpicture}[scale=1.0]
+  \fill[violeta!25] (0,0) circle (2.3);
+  \fill[azulc!30]   (0,0) circle (2.05);
+  \fill[naranja!30] (0,0) circle (1.6);
+  \draw[gris] (0,0) circle (2.3) (0,0) circle (2.05) (0,0) circle (1.6);
+  \node[font=\small, align=center] at (0,0) {núcleo\\ $n$ superfluido\\ $p$ superconductor};
+  \draw[gris] (1.55,1.7) -- (2.6,2.4) node[right, font=\small, align=left]{corteza externa\\ núcleos + $e^-$};
+  \draw[gris] (1.4,1.2) -- (2.8,1.0) node[right, font=\small, align=left]{\textbf{corteza interna}\\ núcleos + $n$ \alert{superfluido}};
+  % zoom de la corteza interna
+  \draw[azul, thick] (1.45,-1.25) circle (0.2);
+  \draw[azul] (1.63,-1.35) -- (3.0,-1.6);
+  \begin{scope}[shift={(4.0,-1.6)}]
+    \draw[azul, thick, fill=white] (-1.0,-0.7) rectangle (1.0,0.7);
+    \foreach \i in {-0.66,-0.22,0.22,0.66} \foreach \j in {-0.42,0,0.42}
+      \fill[naranja!80!black] (\i,\j) circle (0.08);
+    \draw[azulc, very thick, decorate, decoration={snake, amplitude=0.4mm, segment length=3mm}]
+      (-0.22,-0.7) -- (-0.22,0.7);
+    \node[font=\small, below] at (0,-0.7) {vórtice anclado};
+  \end{scope}
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{El superfluido solo gira con vórtices cuantizados}
+\begin{columns}[c]
+\begin{column}{0.48\textwidth}
+\centering
+{\Large\[
+\boxed{\;\oint\mathbf v_s\cdot d\boldsymbol\ell=n\,\frac{h}{2m_n}\;}
+\]}
+\end{column}
+\begin{column}{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+  \fill[azulc!10] (0,0) circle (2);
+  \draw[azul, thick] (0,0) circle (2);
+  \foreach \r in {0,1,...,8} \foreach \s in {0,1,...,8} {
+    \pgfmathsetmacro{\x}{-1.8+0.45*\r+0.225*mod(\s,2)}
+    \pgfmathsetmacro{\y}{-1.8+0.45*\s}
+    \pgfmathparse{\x*\x+\y*\y<3.4?1:0}
+    \ifnum\pgfmathresult=1
+      \fill[azul] (\x,\y) circle (0.06);
+      \draw[azulc, -{Stealth[length=1.2mm]}] ($(\x,\y)+(0.15,0)$) arc (0:300:0.15);
+    \fi}
+  \draw[naranja, very thick, -{Stealth}] (2.25,-0.8) arc (-20:40:2.4) node[right]{$\Omega_s$};
+\end{tikzpicture}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Evidencia del creep: la relajación tras el glitch}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=\textwidth,height=5.4cm,
+  axis lines=left, xlabel={$t$ (días)}, ylabel={$\dot\nu$},
+  ytick=\empty, xmin=-60, xmax=300, ymin=-2.6, ymax=-0.6,
+  every axis label/.style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[azulc, very thick, domain=-60:0, samples=2] {-1};
+  \addplot[azulc, very thick, domain=0.5:300, samples=150] {-1.05 - 1.2*exp(-x/45)};
+  \draw[gris, dashed] (axis cs:45,-2.6) -- (axis cs:45,-0.7) node[right, font=\scriptsize]{$\tau_r$};
+  \node[font=\scriptsize, gris, anchor=south east] at (axis cs:295,-2.55) {esquema};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.43\textwidth}
+\centering
+{\Large\[
+\boxed{\;\frac{d\Omega_s}{dt}=-\frac{2\Omega_s}{r}\,\avg v\;}
+\]}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Propuesta: cada vórtice es una partícula browniana}
+\begin{columns}[c]
+\begin{column}{0.58\textwidth}
+\begin{tikzpicture}
+\begin{axis}[width=\textwidth,height=5.6cm, axis lines=left,
+  xlabel={$x/a$}, ylabel={$U(x)$}, ytick=\empty, xtick={-1,0,1,2},
+  xmin=-1.3, xmax=2.4, ymin=-2.6, ymax=1.9,
+  every axis label/.style={font=\small}, tick label style={font=\scriptsize}]
+  \addplot[azul, very thick, domain=-1.3:2.4, samples=250] {-cos(deg(2*pi*x)) - 0.6*x};
+  \fill[naranja] (axis cs:0.015,-0.84) circle (4pt);
+  \draw[gris, dashed] (axis cs:0.015,-1.0) -- (axis cs:0.62,-1.0);
+  \draw[gris, dashed] (axis cs:0.48,0.70) -- (axis cs:0.62,0.70);
+  \draw[{Stealth}-{Stealth}, verde, thick] (axis cs:0.58,-1.0) -- (axis cs:0.58,0.70)
+     node[midway, right, font=\small]{$\Delta U$};
+  \draw[-{Stealth}, naranja, very thick] (axis cs:1.2,1.5) -- (axis cs:1.9,1.5) node[midway, above, font=\small]{$F$};
+\end{axis}
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.4\textwidth}
+\centering
+{\Large\[
+U(x)=-U_0\cos\frac{2\pi x}{a}-F\,x
+\]}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Vórtices y modelo}
+% =====================================================================
+\begin{frame}{Micro $\to$ estadística $\to$ macro}
+\vfill
+\centering
+\begin{tikzpicture}[caja/.style={draw=azul, thick, rounded corners, fill=azulc!8, minimum width=3.4cm, minimum height=1.6cm, align=center},
+  flecha/.style={-{Stealth}, very thick, naranja}]
+  \node[caja] (mi) {\textbf{Micro}\\[3pt] vórtice, $x$};
+  \node[caja, right=1.5cm of mi] (es) {\textbf{Estadística}\\[3pt] canónico, $P(x,t)$};
+  \node[caja, right=1.5cm of es] (ma) {\textbf{Macro}\\[3pt] $\avg v\ \Rightarrow\ \dot\Omega_s$};
+  \draw[flecha] (mi) -- (es);
+  \draw[flecha] (es) -- (ma);
+\end{tikzpicture}
+\vfill
+\end{frame}
+
+\begin{frame}{Dinámica y predicción de Kramers}
+\vfill
+{\Large
+\[
+\gamma\dot x=-U'(x)+\xi(t),\qquad \avg{\xi(t)\xi(t')}=2\gamma\kT\,\delta(t-t')
+\]
+\vspace{1.2em}
+\[
+r_\pm=\frac{\sqrt{U''_{\min}|U''_{\max}|}}{2\pi\gamma}\,e^{-\Delta U_\pm/\kT}
+\]}
+\vfill
+\end{frame}
+
+% =====================================================================
+\section{Simulaciones}
+% =====================================================================
+\begin{frame}{Simulación}
+\centering
+\vfill
+\includegraphics[width=0.9\textwidth]{trayectoria_xt.pdf}
+\vfill
+\end{frame}
+
+\begin{frame}{La simulación reproduce el ensamble canónico}
+\centering
+\vfill
+\includegraphics[width=0.92\textwidth]{validacion_boltzmann.pdf}
+\vfill
+\end{frame}
+
+\begin{frame}{Tiempo de escape}
+\centering
+\vfill
+\includegraphics[width=0.92\textwidth]{fig1_arrhenius.pdf}
+\vfill
+\end{frame}
+
+\begin{frame}{Velocidad media de creep}
+\centering
+\includegraphics[height=0.78\textheight]{fig2_velocidad.pdf}
+\end{frame}
+
+\begin{frame}{La barrera cae con exponente $3/2$}
+\begin{columns}[c]
+\begin{column}{0.55\textwidth}
+\includegraphics[width=\textwidth]{fig3_barrera.pdf}
+\end{column}
+\begin{column}{0.43\textwidth}
+\centering
+{\LARGE\color{azul}$\Delta U\propto\varepsilon^{\,\alpha}$}\\[1em]{\LARGE\color{azul}$\alpha=1.511\pm0.005$}
+\end{column}
+\end{columns}
+\end{frame}
+
+% =====================================================================
+\section{Vela}
+% =====================================================================
+\begin{frame}{Conexión con Vela}
+\centering
+\vfill
+\includegraphics[width=0.95\textwidth]{fig4_vela.pdf}
+\vfill
+{\normalsize $T\sim\SI{e8}{K}\ (\kT\sim\SI{e-15}{J}),\quad U_0\sim\SI{e-13}{J},\quad a\sim\SI{4e-14}{m}\ \ \Rightarrow\ \ U_0/\kT\sim60$}
+\vfill
+\end{frame}
+
+% =====================================================================
+\section{Trabajo futuro}
+% =====================================================================
+\begin{frame}{Lo que aprendimos}
+\vfill
+\begin{enumerate}
+\setlength{\itemsep}{1.5em}
+\large
+\item Un vórtice browniano reproduce Boltzmann \alert{sin ajustes}
+\item Kramers sirve solo si $\Delta U\gtrsim6\,\kT$
+\item Cerca del desanclaje, Kramers falla \alert{justo donde importa}
+\end{enumerate}
+\vfill
+\end{frame}
+
+\begin{frame}{Trabajo futuro}
+\centering
+\vfill
+\begin{tikzpicture}[
+  centro/.style={draw=azul, very thick, rounded corners, fill=azulc!15, align=center, minimum width=3cm, minimum height=1.1cm},
+  rama/.style={draw=gris, rounded corners, fill=white, align=center, text width=3.2cm, minimum height=0.9cm},
+  linea/.style={gris, thick}]
+  \node[centro] (c) at (0,0) {Modelo actual};
+  \node[rama] (d) at (-4.4, 1.8) {Más dimensiones};
+  \node[rama] (s) at ( 4.4, 1.8) {Simulación interactiva};
+  \node[rama] (o) at (-4.8,-0.6) {Onsager};
+  \node[rama] (p) at ( 4.8,-0.6) {Anclaje no uniforme};
+  \node[rama] (e) at ( 0,-2.2) {Entropía};
+  \foreach \n in {d,s,o,p,e} \draw[linea] (c) -- (\n);
+\end{tikzpicture}
+\vfill
+\end{frame}
+
+\begin{frame}[plain]
+\centering\vfill
+{\Large\color{azul}\textbf{Gracias}}\\[1em]
+¿Preguntas?\\[2em]
+\nota{Código y datos: \textcolor{naranja}{https://github.com/yahashuaPP/REPOSITORIO}}
+\vfill
+\end{frame}
+
+% =====================================================================
+%  RESPALDO (no se presentan; para responder preguntas)
+% =====================================================================
+\appendix
+\section*{Respaldo}
+
+\begin{frame}{Respaldo: la estrella en números}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+  \item $M\approx1.4\,M_\odot$, \; $R\approx\SI{12}{km}$, \; $\rho_{\rm centro}\sim\SI{e15}{g/cm^3}$
+  \item $T\sim\SI{e8}{K}\ll T_c$: neutrones en pares de Cooper
+  \item Vela: $\nu\approx\SI{11.2}{Hz}$, $\Delta\nu/\nu\sim10^{-6}$, un glitch cada $\sim3$ años
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+Equilibrio hidrostático relativista (TOV):
+{\small
+\[
+\frac{dP}{dr}=-\frac{G\big(\rho+\frac{P}{c^2}\big)\big(m+\frac{4\pi r^3P}{c^2}\big)}{r^2\big(1-\frac{2Gm}{rc^2}\big)}
+\]
+\[
+\frac{dm}{dr}=4\pi r^2\rho
+\]}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Respaldo: superfluido y frenado}
+\begin{itemize}
+  \item $\psi=|\psi|e^{i\varphi}$ \;$\Rightarrow$\; $\mathbf v_s=\frac{\hbar}{2m_n}\nabla\varphi$, \; $\nabla\times\mathbf v_s=0$, \; $\kappa=h/2m_n\approx\SI{2e-7}{m^2/s}$
+  \item Densidad de vórtices $n_v=2\Omega_s/\kappa$. Vela: $\sim10^{17}$ vórtices, separados $\sim\SI{40}{\micro m}$
+  \item Stokes: la rotación dentro de $r$ solo cambia si los vórtices cruzan $r$ $\Rightarrow$ $\dot\Omega_s=-(2\Omega_s/r)\avg v$
+  \item Magnus $F\propto\rho_s\kappa r\,(\Omega_s-\Omega_c)$; \; $F_c=2\pi U_0/a$, \; $s=F/F_c$
+  \item Glitch = desanclaje colectivo (Anderson e Itoh, 1975); relajación = creep (Alpar et al., 1984); Vela: $\tau_r=22$--$255$ d (Grover et al., 2026)
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Respaldo: modelo estadístico}
+\begin{columns}[T]
+\begin{column}{0.48\textwidth}
+\begin{itemize}
+  \item Constituyente: segmento de vórtice
+  \item Grado de libertad: posición radial $x$
+  \item Baño: electrones y fonones a $T$
+  \item Microestado: $x$; \; macroestado: $P(x,t)$, $\avg v$
+\end{itemize}
+\vspace{0.5em}
+$F=0$: \; $P_{\rm eq}=e^{-U/\kT}/Z$, \; $Z=a\,I_0(U_0/\kT)$
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+  \item Canónico: intercambia energía con un baño enorme a $T$ fija
+  \item $F\neq0$: $e^{Fx/\kT}$ no normalizable $\Rightarrow$ no hay equilibrio global
+  \item Si $\Delta U\gg\kT$: equilibrio canónico \emph{local} en cada pozo (hipótesis de Kramers)
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Respaldo: soluciones exactas y ley $3/2$}
+\begin{itemize}
+  \item Fokker--Planck: $\partial_tP=-\partial_xJ$, \; $J=-D\,e^{-U/\kT}\partial_x(e^{U/\kT}P)$, \; $D=\kT/\gamma$
+  \item Stratonovich: \;$\displaystyle\avg v=Ja=\frac{aD(1-e^{-Fa/\kT})}{\int_0^a dx\,e^{-U/\kT}\int_x^{x+a}dx'\,e^{U/\kT}}$
+  \item Primer paso exacto: $D\bar\tau''-(U'/\gamma)\bar\tau'=-1$
+  \item Kramers: $\avg\tau=1/(r_++r_-)$, \; $\avg v=a(r_+-r_-)$
+  \item Cerca de $F_c$, $\varepsilon=1-s$: \; $\Delta U\simeq\frac{4\sqrt2}{3}U_0\,\varepsilon^{3/2}$ (bifurcación silla--nodo)
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Respaldo: fluctuación--disipación}
+Con inercia: $m\dot v=-\gamma v+\xi$, con intensidad del ruido $\Gamma$ definida por $\avg{\xi(t)\xi(t')}=\Gamma\,\delta(t-t')$.
+\[
+\avg{v^2}_{t\to\infty}=\frac{\Gamma}{2m\gamma}\stackrel{\text{equipartición}}{=}\frac{\kT}{m}
+\quad\Rightarrow\quad \Gamma=2\gamma\kT .
+\]
+El límite sobreamortiguado ($m\to0$) conserva la misma $\Gamma$.
+\end{frame}
+
+\begin{frame}{Respaldo: método numérico}
+\[
+x_{n+1}=x_n+\big[f-2\pi\sin 2\pi x_n\big]\Delta t+\sqrt{2\theta\,\Delta t}\;N_n,
+\qquad \theta=\frac{\kT}{U_0},\ \ f=\frac{Fa}{U_0}
+\]
+\begin{columns}[c]
+\begin{column}{0.48\textwidth}
+\includegraphics[width=\textwidth]{convergencia_dt.pdf}
+\end{column}
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+  \item $\Delta t=10^{-3}$: $-2.1\%$ ($1.3\sigma$) en $\avg\tau$
+  \item $\Delta t=8\times10^{-3}$: $-6\%$ ($4\sigma$)
+  \item Estabilidad: $\Delta t<2/4\pi^2\approx0.05$
+  \item Varianza $+2\%$: sesgo $1/(1-k\Delta t/2)$, $k=4\pi^2$
+  \item Python + Numba, semillas independientes, Docker
+  \item Código:\\ {\scriptsize\textcolor{naranja}{github.com/yahashuaPP/REPOSITORIO}}
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Respaldo: resultados en números}
+\begin{itemize}
+  \item Boltzmann: desviación $\le1.5\%$ para $\theta=0.05$--$1$, sin ajuste
+  \item Escape: simulación $=$ exacto en 22 de 24 puntos ($2\sigma$)
+\end{itemize}
+\vspace{0.3em}
+\centering
+\begin{tabular}{lccc}
+$\Delta U/\kT$ & 2 & 5 & 9\\ \hline
+$\tau_K/\tau_{\rm exacto}$ & 0.73 & 0.87 & 0.94
+\end{tabular}
+\vspace{0.5em}
+\raggedright
+\begin{itemize}
+  \item Velocidad: simulación $=$ Stratonovich en 75 puntos ($<1.4\%$); lineal con $\theta=1$ ($0.63$ vs $1/I_0^2=0.624$)
+  \item Kramers sobrestima $\avg v$ en $3$, $10$, $36\%$ ($\theta=0.1,0.3,1$); cerca de $F_c$ subestima hasta $53\%$
+  \item Barrera: coeficiente $1.90$ vs $4\sqrt2/3=1.886$; el $\tau$ exacto también da pendiente $1.5\%$ baja
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Respaldo: Vela}
+\[
+\tau_r=\frac{\kT}{|\dot\Omega|\,|\partial\Delta U/\partial\omega|},\qquad
+\frac{\partial\Delta U_+}{\partial s}=-U_0\,(\pi-2\arcsin s)
+\]
+\[
+\frac{\tau_r^{\rm washboard}}{\tau_r^{\rm Alpar}}=\frac{2}{\pi-2\arcsin s_\infty}\quad(0.64\ \text{en}\ s_\infty=0,\ 2.2\ \text{en}\ 0.9,\ 7\ \text{en}\ 0.99)
+\]
+\begin{itemize}
+  \item 4 glitches de Vela, 2016--2024, $\tau_{nl}=22$--$255$ d
+  \item $\kT\,\omega_{cr}/E_p\sim10^{-4}$--$10^{-3}$ rad/s; baja hasta $10\times$ si opera cerca de $\omega_{cr}$
+\item SI: $T\sim\SI{e8}{K}$, $\kT\approx\SI{8.6}{keV}\approx\SI{1.4e-15}{J}$; $E_p=2U_0\sim\SI{1}{MeV}$ ($U_0\approx\SI{8e-14}{J}$); $a\sim30$--$\SI{50}{fm}$
+\item $U_0/\kT\sim60$ ($\theta\sim0.02$), \; $F_c=2\pi U_0/a\sim\SI{10}{N}$ por sitio, \; $\omega_{cr}\sim0.01$--$\SI{0.1}{rad/s}$
+\end{itemize}
+\nota{Grover et al., PASA (2026), arXiv:2506.02100. Energía de anclaje: Alpar et al., ApJ 276, 325 (1984); Klausner et al., arXiv:2303.18151.}
+\end{frame}
+
+\begin{frame}{Respaldo: trabajo futuro y limitaciones}
+\begin{columns}[T]
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+  \item \textbf{Más dimensiones:} línea elástica, escape por nucleación de dobleces
+  \item \textbf{Simulación interactiva:} tiempo real, parámetros manipulables
+  \item \textbf{Onsager:} respuesta lineal $\avg v=L\,F/T$, $L\leftrightarrow D_{\rm ef}$ (Green--Kubo)
+  \item \textbf{Anclaje no uniforme:} $U_0$ y $a$ aleatorios
+  \item \textbf{Entropía:} $\dot S=F\avg v/T\ge0$ en el estado estacionario
+\end{itemize}
+\end{column}
+\begin{column}{0.48\textwidth}
+\textbf{Limitaciones}
+\begin{itemize}
+  \item El vórtice real es una línea anclada en muchos sitios
+  \item El coseno solo fija las escalas $U_0$ y $a$
+  \item Sin inercia ni componente transversal de Magnus
+  \item Creep térmico, no cuántico
+\end{itemize}
+\end{column}
+\end{columns}
+\end{frame}
+
+\end{document}

@@ -1,0 +1,6 @@
+datos/
+figuras/
+paper/
+teoria/
+**/__pycache__/
+*.pyc

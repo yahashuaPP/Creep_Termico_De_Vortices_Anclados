@@ -1,0 +1,525 @@
+% =====================================================================
+%  Reporte completo -- Creep térmico de vórtices anclados
+%  Versión extendida (sin límite de páginas). pdfLaTeX / Overleaf.
+%  Las notas en naranja (\pendiente{...}) marcan lo que falta revisar.
+% =====================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-nodecimaldot,es-noshorthands,es-tabla]{babel}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx,booktabs,siunitx,xcolor,caption}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\graphicspath{{figuras/}}
+\captionsetup{font=small,labelfont=bf}
+
+\newcommand{\kT}{k_BT}
+\newcommand{\avg}[1]{\langle #1\rangle}
+\newcommand{\pendiente}[1]{\par\noindent\textcolor{orange!80!black}{\small\textbf{Pendiente:} #1}\par}
+
+\title{Creep térmico de vórtices anclados:\\ escape de Kramers en un potencial periódico inclinado\\[4pt] \large Reporte completo}
+\author{Yahashua Paredes\\ \small Física Estadística, Universidad San Francisco de Quito}
+\date{Diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent Estudiamos el creep térmico de un vórtice cuantizado del superfluido de neutrones anclado a la red nuclear de la corteza de una estrella de neutrones. El vórtice se modela como una partícula browniana sobreamortiguada en un potencial periódico inclinado (\emph{washboard}), $U(x)=-U_0\cos(2\pi x/a)-Fx$, donde $F$ es la fuerza de Magnus, proporcional al desfase de rotación $\omega$ entre superfluido y corteza. El baño térmico (electrones y fonones) entra a través de una ecuación de Langevin que cumple la relación de fluctuación--disipación. Integramos la ecuación con Euler--Maruyama y comparamos con teorías de distinto grado de aproximación: la distribución de Boltzmann, el tiempo medio de primer paso exacto, la velocidad exacta de Stratonovich y la teoría de Kramers. La simulación reproduce las tres referencias exactas dentro del error estadístico. Kramers subestima el tiempo de escape en $27\%$ con $\Delta U=2\,\kT$ y en $6\%$ con $\Delta U=9\,\kT$, y falla cerca del desanclaje, donde la barrera medida en la simulación cae como $(1-F/F_c)^{1.51}$, compatible con la ley $3/2$. Aplicamos el modelo a cuatro glitches recientes del púlsar Vela y mostramos que la forma de la barrera cambia la combinación de parámetros que se infiere de la relajación post-glitch.
+\end{abstract}
+
+\tableofcontents
+\bigskip
+
+% =====================================================================
+\section{Introducción}
+% =====================================================================
+Los glitches de los púlsares son aumentos bruscos de la frecuencia de rotación que se explican por el desanclaje colectivo de vórtices del superfluido de neutrones en la corteza interna~\cite{AndersonItoh1975}. Entre glitches los vórtices no están quietos: la agitación térmica los hace saltar de un sitio de anclaje al siguiente, un proceso llamado \emph{creep} que transfiere momento angular lentamente del superfluido a la corteza~\cite{Alpar1984}.
+
+El púlsar de Vela es el caso de estudio. Su edad característica es de unos $10^4$ años, gira $11.2$ veces por segundo ($\Omega\approx\SI{70}{rad/s}$) y presenta glitches grandes cada pocos años.
+
+La física detrás del creep es un problema clásico de mecánica estadística: el escape térmico de una partícula sobre una barrera de energía, resuelto por Kramers en 1940~\cite{Kramers1940,HTB1990}. Cada vórtice siente un potencial periódico debido a los núcleos de la red y una fuerza de Magnus que lo empuja hacia afuera. La suma es un potencial washboard inclinado, y la velocidad media de creep es la diferencia entre las tasas de salto hacia adelante y hacia atrás.
+
+Este trabajo responde dos preguntas:
+\begin{enumerate}
+\item ¿Cómo dependen la tasa de escape y la velocidad media de creep $\avg v$ de la temperatura $T$ y de la fuerza de empuje $F$?
+\item ¿En qué régimen la teoría de Kramers predice esas cantidades sin parámetros libres, y dónde falla?
+\end{enumerate}
+Para responderlas simulamos la ecuación de Langevin sobreamortiguada de un vórtice y comparamos con tres referencias: la distribución de Boltzmann (equilibrio), el tiempo medio de primer paso exacto y la velocidad exacta de Stratonovich (dinámica sin aproximaciones), y Kramers (límite de barrera alta). La sección~\ref{sec:teoria} desarrolla la teoría, la~\ref{sec:metodos} describe el método numérico, la~\ref{sec:resultados} presenta los resultados, la~\ref{sec:vela} los aplica al púlsar Vela y la~\ref{sec:discusion} los discute.
+
+% =====================================================================
+\section{Marco teórico}\label{sec:teoria}
+% =====================================================================
+
+\subsection{Superfluidez y vórtices cuantizados}
+Los neutrones de la corteza interna forman pares de Cooper que se condensan en un superfluido. El superfluido se describe con una función de onda macroscópica de fase $\varphi$, y su velocidad es el gradiente de esa fase:
+\begin{equation}
+\mathbf v_s=\frac{\hbar}{2m_n}\nabla\varphi,\qquad \nabla\times\mathbf v_s=0.
+\end{equation}
+El superfluido es irrotacional donde la función de onda está bien definida, así que no puede girar como sólido rígido. Lo consigue concentrando la vorticidad en líneas de vórtice. Como la fase debe ser univaluada, la circulación alrededor de cada línea está cuantizada:
+\begin{equation}
+\Gamma=\oint\mathbf v_s\cdot d\mathbf l=n\kappa,\qquad \kappa=\frac{h}{2m_n}\approx\SI{2.0e-7}{m^2/s}.
+\end{equation}
+Si el fluido gira a $\Omega_s$, la circulación por un círculo de radio $r$ es $2\pi r(\Omega_sr)=\kappa N(r)$, con $N(r)$ el número de vórtices encerrados. La densidad de vórtices es
+\begin{equation}
+n_v=\frac{N}{\pi r^2}=\frac{2\Omega_s}{\kappa}.
+\end{equation}
+Para Vela, $\Omega_s\approx\SI{70}{rad/s}$ da $n_v\approx\SI{7e8}{m^{-2}}$: vórtices separados unos $\SI{40}{\micro m}$. La red regular de líneas reproduce en promedio la rotación de sólido rígido.
+
+\pendiente{la analogía con el helio: los neutrones de la corteza forman pares en onda $^1S_0$ (tipo BCS), así que la analogía más cercana es con el helio-3 o con un superconductor, no con el condensado de Bose--Einstein del helio-4. Decide cómo lo quieres decir.}
+
+\subsection{Frenado: salida de vórtices, no reacomodo}
+Por el teorema de Stokes, la circulación alrededor de un círculo de radio $r$ es igual al flujo de vorticidad a través del disco que encierra, y la vorticidad solo existe en los núcleos de los vórtices:
+\begin{equation}
+\oint_{|\mathbf r|=r}\mathbf v_s\cdot d\mathbf l=\int_{\rm disco}(\nabla\times\mathbf v_s)\cdot d\mathbf A=\kappa N(r).
+\end{equation}
+Por eso reacomodar los vórtices dentro del disco no cambia $N(r)$ ni la rotación media $\Omega_s(r)$; solo cuenta que un vórtice cruce el borde. Para que el superfluido frene, los vórtices tienen que migrar radialmente hacia afuera con velocidad $v_r$. De $dN/dt=-n_v\,2\pi r\,v_r$ se obtiene
+\begin{equation}
+\frac{d\Omega_s}{dt}=-\frac{2\Omega_s v_r}{r}.
+\label{eq:frenado}
+\end{equation}
+La velocidad media de los vórtices fija la tasa de frenado del superfluido y el torque sobre la corteza. A nivel microscópico intervienen dos fuerzas:
+\begin{itemize}
+\item \textbf{Anclaje.} Los núcleos de los vórtices interactúan con los núcleos atómicos de la red, que actúan como un potencial periódico $U_{\rm pin}(x)=-U_0\cos(2\pi x/a)$, con $a$ el periodo de la red de anclaje.
+\item \textbf{Magnus.} La corteza gira a $\Omega_c<\Omega_s$. El desfase $\omega=\Omega_s-\Omega_c$ produce una fuerza radial por unidad de longitud $f_M=\rho_s\kappa r\omega$ que empuja los vórtices hacia afuera. Sobre un segmento de vórtice asociado a un sitio de anclaje, de longitud $\ell$, la fuerza es $F=f_M\ell$.
+\end{itemize}
+La energía de un segmento de vórtice en la dirección radial es el potencial washboard
+\begin{equation}
+U(x)=-U_0\cos\!\left(\frac{2\pi x}{a}\right)-Fx.
+\label{eq:washboard}
+\end{equation}
+Los mínimos existen mientras $F<F_c=2\pi U_0/a$; por encima de $F_c$ el vórtice se desancla y fluye libremente. Como $F\propto\omega$, el desanclaje corresponde a un desfase crítico $\omega_{cr}$, y $s\equiv F/F_c=\omega/\omega_{cr}$.
+
+\pendiente{definir $\ell$ (longitud del segmento por sitio de anclaje) o decir explícitamente que $U_0$ y $F$ son por sitio, para que las unidades de $F=f_M\ell$ cierren.}
+
+\subsection{Del sistema al modelo estadístico}\label{sec:micro-macro}
+Antes de escribir ecuaciones conviene fijar qué es micro y qué es macro:
+\begin{itemize}
+\item \textbf{Constituyente:} un segmento de vórtice anclado. Lo tratamos como una partícula en una dimensión.
+\item \textbf{Grados de libertad:} la posición radial $x$ del vórtice. Los grados de libertad del baño (electrones, fonones de la red) son muchísimos y no los seguimos: solo entran a través de la fricción $\gamma$ y del ruido $\xi(t)$.
+\item \textbf{Microestado:} el valor de $x$ (y de la velocidad, si se conserva la inercia). \textbf{Macroestado:} la distribución $P(x,t)$ y sus promedios, en particular la velocidad media $\avg v$, que por la Ec.~\eqref{eq:frenado} da el frenado del superfluido y el torque sobre la corteza.
+\item \textbf{Ensamble:} el vórtice intercambia energía con un baño mucho mayor a temperatura fija, así que el ensamble adecuado es el canónico~\cite{Reif}. Con $F=0$ el estado estacionario es exactamente el de Boltzmann. Con $F\neq0$ no existe equilibrio global (Sec.~\ref{sec:strat}), y el ensamble canónico solo vale localmente, dentro de cada pozo, cuando la barrera es alta (Sec.~\ref{sec:escalas}).
+\end{itemize}
+
+\subsection{Baño térmico, ecuación de Langevin y definición de $T$}
+En la corteza, a $T\sim\SI{e8}{K}$, los electrones y fonones frenan el vórtice y lo golpean al azar:
+\begin{equation}
+m\ddot x=-\gamma\dot x-U'(x)+\xi(t),\qquad \avg{\xi(t)}=0,\qquad \avg{\xi(t)\xi(t')}=2B\,\delta(t-t').
+\end{equation}
+Para $U=0$ la solución da $\avg{v^2}\to B/(m\gamma)$ cuando $t\to\infty$. Imponer equipartición, $m\avg{v^2}=\kT$, fija $B=\gamma\kT$~\cite{Reif}:
+\begin{equation}
+\avg{\xi(t)\xi(t')}=2\gamma\kT\,\delta(t-t').
+\end{equation}
+En el modelo, $T$ está definida por la amplitud del ruido, y la relación de fluctuación--disipación es lo que la identifica con la temperatura del baño. En el límite sobreamortiguado se obtiene $\avg{x^2}=2\kT t/\gamma$, es decir $D=\kT/\gamma$ (relación de Einstein).
+
+\paragraph{Régimen sobreamortiguado.} Cerca del mínimo, $U'(x)\approx U''_{\min}x$ con $U''_{\min}=4\pi^2U_0/a^2$. La relajación en el pozo tiene tiempo $t_r=\gamma a^2/(4\pi^2U_0)$. Si el tiempo inercial $m/\gamma$ es mucho menor que $t_r$, se desprecia $m\ddot x$:
+\begin{equation}
+\gamma\dot x=-U'(x)+\xi(t)\quad\Longleftrightarrow\quad \dot x=-\frac{U'(x)}{\gamma}+\sqrt{2D}\,\eta(t),
+\label{eq:langevin}
+\end{equation}
+con $\eta(t)$ ruido blanco de varianza unitaria.
+
+\subsection{Ecuación de Fokker--Planck y equilibrio de Boltzmann ($F=0$)}
+Para una función de prueba $g(x)$, desarrollando $\avg{g(x+\Delta x)-g(x)}$ a segundo orden con $\avg{\Delta x}=-U'\Delta t/\gamma$ y $\avg{\Delta x^2}=2D\Delta t$, se obtiene la ecuación de Fokker--Planck para $P(x,t)$:
+\begin{equation}
+\frac{\partial P}{\partial t}+\frac{\partial J}{\partial x}=0,\qquad
+J=-\frac{\kT}{\gamma}\left(\frac{U'}{\kT}P+\frac{\partial P}{\partial x}\right)=-D\,e^{-U/\kT}\frac{\partial}{\partial x}\!\left(e^{U/\kT}P\right).
+\label{eq:fp}
+\end{equation}
+Con $F=0$ el estado estacionario tiene $J=0$:
+\begin{equation}
+\frac{d}{dx}\left(e^{U(x)/\kT}P_{\rm est}(x)\right)=0\implies P_{\rm est}(x)=\frac{1}{Z}e^{-U(x)/\kT},\qquad Z=a\,I_0\!\left(\frac{U_0}{\kT}\right),
+\end{equation}
+con $I_0$ la función de Bessel modificada. Con $\phi=2\pi x/a$, el primer momento es
+\begin{equation}
+\left\langle\cos\frac{2\pi x}{a}\right\rangle_{\rm eq}=\frac{\int_0^{2\pi}\cos\phi\,e^{(U_0/\kT)\cos\phi}d\phi}{\int_0^{2\pi}e^{(U_0/\kT)\cos\phi}d\phi}=\frac{I_1(U_0/\kT)}{I_0(U_0/\kT)}.
+\end{equation}
+En el fondo del pozo $P$ es casi gaussiana con varianza $\kT/U''_{\min}=\theta a^2/4\pi^2$ (con $\theta=\kT/U_0$); esta aproximación vale solo para $\theta\ll1$, mientras que las expresiones con $I_0$ e $I_1$ son exactas para cualquier $\theta$.
+
+\subsection{$F\neq0$: corriente estacionaria y velocidad exacta (Stratonovich)}\label{sec:strat}
+Con inclinación, $U(x+a)=U(x)-Fa$. Si se impusiera $J=0$ se obtendría $P\propto e^{-U/\kT}$, que contiene el factor $e^{+Fx/\kT}$: crece en $e^{Fa/\kT}$ por cada periodo y no es normalizable ni periódica. Sobre el anillo ($x$ mód $a$) el estado estacionario debe llevar una corriente constante $J\neq0$, y con $P$ normalizada en un periodo la velocidad media es $\avg v=Ja$.
+
+Integrando $\partial_x(e^{U/\kT}P)=-(J/D)e^{U/\kT}$ en $[x,x+a]$, usando $U(x+a)=U(x)-Fa$ y $P(x+a)=P(x)$, se obtiene
+\begin{equation}
+P(x)=\frac{J}{D}\,\frac{e^{-U(x)/\kT}\int_x^{x+a}dx'\,e^{U(x')/\kT}}{1-e^{-Fa/\kT}},
+\end{equation}
+e imponiendo $\int_0^aP\,dx=1$:
+\begin{equation}
+J=\frac{D\left(1-e^{-Fa/\kT}\right)}{\displaystyle\int_0^a dx\,e^{-U(x)/\kT}\int_x^{x+a}dx'\,e^{U(x')/\kT}}.
+\label{eq:strat}
+\end{equation}
+Esta es la solución de Stratonovich~\cite{Risken}. Vale para cualquier $F$ y $T$, también por encima de $F_c$, y es la referencia exacta para $\avg v$. Para $F\to\infty$ (o $U_0=0$) da $\avg v=F/\gamma$, el flujo libre. Para $F\to0$ da la respuesta lineal $\avg v=(F/\gamma)/I_0^2(U_0/\kT)$, la movilidad de Lifson--Jackson para el potencial coseno.
+
+\pendiente{completar a mano la derivación de la Ec.~\eqref{eq:strat} (paso intermedio de $P(x)$) y el límite $F\to0$ que da $1/I_0^2$. Ambos están verificados numéricamente en la Sec.~\ref{sec:res-v}.}
+
+\subsection{Equilibrio local y separación de escalas de tiempo}\label{sec:escalas}
+El factor $e^{+Fx/\kT}$ diverge siempre que $F\neq0$: una barrera alta, $\Delta U\gg\kT$, no elimina esa divergencia. Lo que hace la barrera alta es separar escalas de tiempo. La relajación dentro del pozo, con tiempo $t_r=\gamma a^2/(4\pi^2U_0)$, es mucho más rápida que el escape, con tiempo $\sim e^{\Delta U/\kT}$. Entre dos saltos el vórtice alcanza un equilibrio local dentro del pozo, con $P\propto e^{-U/\kT}$ restringida a ese pozo. Ese equilibrio local es la hipótesis que sostiene la teoría de Kramers.
+
+\subsection{Tasas de Kramers y velocidad de creep}
+Cuando $\Delta U\gg\kT$, Kramers obtuvo la tasa de escape sobreamortiguada sobre cada barrera~\cite{Kramers1940,HTB1990}:
+\begin{equation}
+r_\pm=\frac{\sqrt{U''_{\min}|U''_{\max}|}}{2\pi\gamma}\,e^{-\Delta U_\pm/\kT}.
+\end{equation}
+Para el washboard, con $s=F/F_c$, el mínimo está en $x_{\min}=(a/2\pi)\arcsin s$ y las barreras hacia adelante y hacia atrás son
+\begin{equation}
+\Delta U_+=2U_0\sqrt{1-s^2}-Fa\left(\tfrac12-\tfrac{\arcsin s}{\pi}\right),\qquad \Delta U_-=\Delta U_++Fa,
+\label{eq:barreras}
+\end{equation}
+con $U''_{\min}=|U''_{\max}|=(4\pi^2U_0/a^2)\sqrt{1-s^2}$. La velocidad media es
+\begin{equation}
+\avg v=a(r_+-r_-)=a\,r_+\left(1-e^{-Fa/\kT}\right).
+\label{eq:vkramers}
+\end{equation}
+
+\paragraph{Forma sinh (fuerza pequeña).} La inclinación resta a la barrera hacia adelante y suma a la de atrás, con $\Delta U_--\Delta U_+=Fa$. A primer orden en $F$ la barrera media sigue siendo $2U_0$, de modo que $\Delta U_\pm\simeq2U_0\mp Fa/2$ y
+\begin{equation}
+\avg v\simeq\frac{4\pi U_0}{\gamma a}\,e^{-2U_0/\kT}\sinh\!\left(\frac{Fa}{2\kT}\right).
+\label{eq:sinh}
+\end{equation}
+Para $Fa\ll\kT$ la velocidad es lineal en $F$, y por tanto en $\omega$; para $Fa\gtrsim\kT$ los saltos hacia atrás se apagan y $\avg v$ crece exponencialmente con $F$. Esta forma solo vale mientras $s\ll1$: cerca de $F_c$ hay que usar la barrera completa~\eqref{eq:barreras}.
+
+\subsection{Tiempo medio de primer paso exacto}
+Medimos $\tau$ como el tiempo para ir desde $x_{\min}$ a cualquiera de los mínimos vecinos $x_{\min}\pm a$. El tiempo medio exacto $\bar\tau(x)$ cumple la ecuación adjunta de Fokker--Planck con fronteras absorbentes~\cite{Gardiner}:
+\begin{equation}
+D\,\bar\tau''(x)-\frac{U'(x)}{\gamma}\,\bar\tau'(x)=-1,\qquad \bar\tau(x_{\min}\pm a)=0.
+\label{eq:mfpt}
+\end{equation}
+En el límite de Kramers, $\avg\tau\to1/(r_++r_-)$. Al terminar en el mínimo vecino y no en la cima se evita el factor $1/2$ de la probabilidad de recruce.
+
+\pendiente{escribir la solución cerrada de la Ec.~\eqref{eq:mfpt} por doble integración (es la que usa el código en \texttt{modelo.py}).}
+
+\subsection{Caída de la barrera cerca del desanclaje}
+Con $\varepsilon=1-F/F_c\to0$, el mínimo y el máximo se acercan y se funden (bifurcación tangente). Desarrollando $\Delta U_+$:
+\begin{equation}
+\Delta U_+\simeq\frac{4\sqrt2}{3}\,U_0\,\varepsilon^{3/2}.
+\label{eq:ley32}
+\end{equation}
+Cerca de $F_c$ la barrera se vuelve comparable a $\kT$ aunque $U_0\gg\kT$, la separación de escalas de la Sec.~\ref{sec:escalas} se pierde y la hipótesis central de Kramers deja de cumplirse. Además, el prefactor de Kramers se anula como $\varepsilon^{1/2}$.
+
+\pendiente{mostrar el desarrollo: con $s=1-\varepsilon$, $\sqrt{1-s^2}\approx\sqrt{2\varepsilon}$ y $\tfrac{\pi}{2}-\arcsin s\approx\sqrt{2\varepsilon}+\tfrac{(2\varepsilon)^{3/2}}{12}$.}
+
+% =====================================================================
+\section{Métodos}\label{sec:metodos}
+% =====================================================================
+\subsection{Unidades adimensionales}
+Medimos longitudes en $a$, energías en $U_0$ y tiempos en $\tau_0=\gamma a^2/U_0$. Así $\gamma$ desaparece y el problema depende de solo dos números:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+símbolo & definición & significado\\
+\midrule
+$\tilde x$ & $x/a$ & posición en periodos de la red\\
+$\tilde t$ & $tU_0/(\gamma a^2)$ & tiempo\\
+$f$ & $Fa/U_0$ & fuerza de Magnus; desanclaje en $f_c=2\pi$\\
+$s$ & $F/F_c=f/2\pi=\omega/\omega_{cr}$ & fracción del umbral\\
+$\theta$ & $\kT/U_0$ & temperatura\\
+\bottomrule
+\end{tabular}
+\end{center}
+Con estas variables $U/U_0=-\cos(2\pi\tilde x)-f\tilde x$ y
+\begin{equation}
+d\tilde x=\left[-2\pi\sin(2\pi\tilde x)+f\right]d\tilde t+\sqrt{2\theta}\,dW.
+\end{equation}
+Las barreras son $\Delta U_+/U_0=2\sqrt{1-s^2}-f(\tfrac12-\arcsin s/\pi)$ y el prefactor de Kramers vale $2\pi\sqrt{1-s^2}$. En lo que sigue omitimos las tildes.
+
+\subsection{Esquema de Euler--Maruyama}
+Integrando entre $t_n$ y $t_{n+1}=t_n+\Delta t$ y evaluando la fuerza al inicio del paso, el ruido se acumula en un incremento de Wiener $\Delta W_n$ con $\avg{\Delta W_n}=0$, $\avg{\Delta W_n^2}=\Delta t$ y $\avg{\Delta W_n\Delta W_m}=0$ para $n\neq m$. Por tanto $\Delta W_n=\sqrt{\Delta t}\,N_n$ con $N_n\sim\mathcal N(0,1)$:
+\begin{equation}
+x_{n+1}=x_n+\left[-2\pi\sin(2\pi x_n)+f\right]\Delta t+\sqrt{2\theta\Delta t}\,N_n.
+\end{equation}
+El esquema tiene orden fuerte $1/2$ y orden débil $1$ en $\Delta t$~\cite{KloedenPlaten}. Para un pozo armónico de rigidez $k$ es estable si $\Delta t<2/k$, es decir $\Delta t<2/4\pi^2\approx0.051$ en el fondo del coseno, y su varianza estacionaria queda sesgada por el factor $1/(1-k\Delta t/2)$. Usamos $\Delta t=10^{-3}$, justificado en la Sec.~\ref{sec:res-dt}; el sesgo de varianza es entonces del $2\%$.
+
+\subsection{Experimentos}
+El código está organizado en un módulo de fórmulas analíticas (\texttt{modelo.py}), un integrador compilado con Numba (\texttt{simulador.py}), un guion de experimentos y otro de figuras (Apéndice~\ref{app:codigo}).
+
+\begin{center}
+\small
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{clll}
+\toprule
+Exp. & Observable & Parámetros & Referencia\\
+\midrule
+A & histograma de $x$ mód $a$, varianza & $f=0$; $\theta=0.05,0.2,0.5,1$; 256 tray.\ de $t=2000$ & Boltzmann con $I_0$\\
+B & $\avg\tau$ frente a $\Delta t$ & $f=0$, $\theta=0.3$, $N=4000$, $\Delta t=5\times10^{-4}$--$8\times10^{-3}$ & $\tau$ exacto\\
+C & $\avg\tau$ (Arrhenius) & $s=0,0.32,0.64$; $\Delta U_+/\kT=2$--$9$; $N=1000$ & $\tau$ exacto, Kramers\\
+D & $\avg v$ frente a $F$ & $\theta=0.1,0.3,1$; $s=0$--$1.5$; 256 tray.\ de $t=500$ & Stratonovich, Kramers\\
+E & barrera efectiva & $s=0.5$--$0.98$; $\Delta U_+/\kT=4$--$8$; $N=600$ & ley $3/2$, $\tau$ exacto\\
+F & trayectorias $x(t)$ & $s=0.48$, $\theta=0.15$, 5 tray. & cualitativo\\
+\bottomrule
+\end{tabular}}
+\end{center}
+
+El histograma se hace con $x$ mód $a$, reducido a $[-a/2,a/2)$, de modo que la comparación con $e^{-U/\kT}/[aI_0(U_0/\kT)]$ es exacta para cualquier $\theta$. El tiempo medio de primer paso exacto se evalúa con la solución en cuadraturas de la Ec.~\eqref{eq:mfpt} (40\,001 nodos, en logaritmos para evitar desbordes) y la integral doble de Stratonovich con una malla de hasta $8000\times8000$. En la velocidad se descarta un transitorio de $t=5$ antes de medir. Los errores son errores estándar, $\sigma/\sqrt N$.
+
+\subsection{Reproducibilidad}
+Cada trayectoria tiene su propio generador sembrado con el par (semilla, índice), así que el resultado no depende del número de hilos ni del orden de ejecución. Cada archivo de resultados \texttt{.npz} guarda los parámetros y la semilla, y todo el proyecto corre en un contenedor Docker con una sola orden.
+
+% =====================================================================
+\section{Resultados}\label{sec:resultados}
+% =====================================================================
+La simulación coincide con las referencias exactas en todos los regímenes; Kramers solo acierta, con errores de $10\%$ o menos, cuando $\Delta U\gtrsim6\,\kT$ y lejos del desanclaje.
+
+\subsection{Equilibrio de Boltzmann}
+Con $f=0$ el histograma de $x$ mód $a$ reproduce la distribución canónica $e^{-U/\kT}/Z$ con $Z=aI_0(U_0/\kT)$ para las cuatro temperaturas (Fig.~\ref{fig:boltz}). La desviación máxima es del $1.2$--$1.5\%$ del valor del pico.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{validacion_boltzmann.pdf}
+\caption{Validación canónica con $F=0$. Izquierda: histograma de $x$ mód $a$ (símbolos) frente a $e^{\cos(2\pi x)/\theta}/I_0(1/\theta)$, sin parámetros ajustables (líneas). Derecha: varianza simulada, exacta (Boltzmann) y gaussiana $\theta/4\pi^2$.}
+\label{fig:boltz}
+\end{figure}
+
+La varianza simulada queda entre $1.5$ y $1.9\%$ por encima de la exacta en todas las temperaturas. No es ruido estadístico: es el sesgo $1/(1-k\Delta t/2)=1.020$ de Euler--Maruyama. Lo comprobamos variando el paso con $\theta=0.2$:
+
+\begin{center}
+\begin{tabular}{ccc}
+\toprule
+$\Delta t$ & $\avg{x^2}_{\rm sim}/\avg{x^2}_{\rm ex}$ & $1/(1-k\Delta t/2)$\\
+\midrule
+$2\times10^{-3}$ & 1.041 & 1.041\\
+$1\times10^{-3}$ & 1.020 & 1.020\\
+$5\times10^{-4}$ & 1.010 & 1.010\\
+$2.5\times10^{-4}$ & 1.004 & 1.005\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La aproximación gaussiana queda $3\%$, $12\%$, $35\%$ y $38\%$ por debajo de la varianza exacta para $\theta=0.05$, $0.2$, $0.5$ y $1$: la anarmonicidad del coseno ya es apreciable con $\theta=0.2$, y por eso la referencia principal es la exacta con $I_0$. Esto valida que el ruido implementado cumple la relación de fluctuación--disipación: la temperatura fijada por la amplitud del ruido es la que aparece en el peso de Boltzmann.
+
+\subsection{Convergencia en el paso de tiempo}\label{sec:res-dt}
+Con $f=0$ y $\theta=0.3$ ($\Delta U/\kT=6.7$), el tiempo medio exacto es $\bar\tau=68.65$ y Kramers da $62.53$ (Fig.~\ref{fig:dt}). Para $\Delta t\le4\times10^{-3}$ la simulación coincide con el exacto dentro de $1.3\sigma$; con $\Delta t=8\times10^{-3}$ el sesgo es de $-6\%$ ($4\sigma$). Elegimos $\Delta t=10^{-3}$, que da $67.2\pm1.1$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.5\textwidth]{convergencia_dt.pdf}
+\caption{$\avg\tau$ frente a $\Delta t$ ($N=4000$ por punto, $f=0$, $\theta=0.3$). Línea continua: tiempo medio de primer paso exacto; discontinua: Kramers.}
+\label{fig:dt}
+\end{figure}
+
+\subsection{Tiempo de escape: gráfica de Arrhenius}
+El tiempo de escape crece exponencialmente con $\Delta U_+/\kT$, como predice Kramers, pero el prefactor de Kramers es demasiado pequeño cuando la barrera es baja (Fig.~\ref{fig:arrhenius} y Tabla~\ref{tab:arrhenius}).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig1_arrhenius.pdf}
+\caption{Gráfica de Arrhenius: $\ln\avg\tau$ frente a $U_0/\kT$ para $s=0$, $0.32$ y $0.64$. Puntos: simulación ($N=1000$); línea continua: primer paso exacto; discontinua: Kramers $1/(r_++r_-)$.}
+\label{fig:arrhenius}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{c cccc c c}
+\toprule
+& \multicolumn{4}{c}{$s=0$} & $s=0.32$ & $s=0.64$\\
+\cmidrule(lr){2-5}
+$\Delta U_+/\kT$ & $\avg\tau_{\rm sim}$ & $\bar\tau_{\rm ex}$ & $\tau_K$ & $\tau_K/\bar\tau_{\rm ex}$ & $\tau_K/\bar\tau_{\rm ex}$ & $\tau_K/\bar\tau_{\rm ex}$\\
+\midrule
+2 & $0.797\pm0.022$ & 0.802 & 0.588 & 0.73 & 0.80 & 0.83\\
+3 & $2.06\pm0.06$ & 2.03 & 1.60 & 0.79 & 0.85 & 0.87\\
+4 & $5.21\pm0.16$ & 5.20 & 4.34 & 0.84 & 0.89 & 0.90\\
+5 & $13.4\pm0.4$ & 13.5 & 11.8 & 0.87 & 0.91 & 0.93\\
+6 & $38.8\pm1.2$ & 35.7 & 32.1 & 0.90 & 0.93 & 0.94\\
+7 & $93.0\pm2.9$ & 95.3 & 87.3 & 0.92 & 0.94 & 0.95\\
+8 & $252\pm8$ & 255 & 237 & 0.93 & 0.95 & 0.96\\
+9 & $669\pm20$ & 688 & 645 & 0.94 & 0.96 & 0.96\\
+\bottomrule
+\end{tabular}
+\caption{Tiempo medio de escape (unidades $\gamma a^2/U_0$): simulación, primer paso exacto y Kramers.}
+\label{tab:arrhenius}
+\end{table}
+
+La simulación coincide con el valor exacto dentro de $2\sigma$ en 22 de los 24 puntos (los dos restantes a $2.3$ y $2.5\sigma$), lo esperado estadísticamente. El cociente Kramers/exacto converge a 1 aproximadamente como $1-c\,\kT/\Delta U$, la primera corrección al método de punto de silla~\cite{HTB1990}, y se acerca más rápido con $s>0$. Con $s=0$ la mitad de los escapes son hacia adelante ($0.49$--$0.52$); con $s=0.32$ y $\Delta U_+/\kT=2$ lo son el $97.6\%$, como predice $r_-/r_+=e^{-Fa/\kT}=0.027$, y desde $\Delta U_+/\kT=4$ prácticamente todos.
+
+\subsection{Velocidad media de creep}\label{sec:res-v}
+La velocidad de creep crece varios órdenes de magnitud al aumentar $F$ y se acerca al flujo libre $\avg v=F/\gamma$ por encima de $F_c$ (Fig.~\ref{fig:vel}). Las mediciones coinciden con la fórmula exacta de Stratonovich en los 75 puntos: todas las diferencias están dentro de $\sim2\sigma$, y donde $\avg v>0.1$ son menores al $1.4\%$. Con $\theta=0.1$ y $s\le0.25$ la velocidad ($<2\times10^{-5}$) está por debajo de la resolución de la simulación ($\sim10^{-5}$ con $t=500$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{fig2_velocidad.pdf}
+\caption{$\avg v$ frente a $F/F_c$ para $\theta=0.1$, $0.3$ y $1$. Puntos: simulación; continuas: Stratonovich (exacta); discontinuas: Kramers $a(r_+-r_-)$; punteada: flujo libre $v=F/\gamma$. Línea vertical: $F_c$.}
+\label{fig:vel}
+\end{figure}
+
+\paragraph{Respuesta lineal.} Con $\theta=1$ y $Fa/\kT\le1.6$ la movilidad es constante, $\avg v/(F/\gamma)=0.62$--$0.64$, igual al límite exacto de Lifson--Jackson $1/I_0^2(1)=0.624$. Con $\theta=0.3$ y $0.1$ el primer punto ya tiene $Fa/\kT=1.3$ y $3.9$, así que el régimen lineal no se resuelve y $\avg v$ crece exponencialmente con $F$: con $\theta=0.1$ pasa de $8\times10^{-5}$ en $s=0.31$ a $2.3$ en $s=1$.
+
+\paragraph{Kramers.} Kramers sobrestima $\avg v$ en el régimen de creep y la subestima al acercarse a $F_c$:
+\begin{itemize}
+\item a fuerza baja el error es de $+3\%$, $+10\%$ y $+36\%$ para $\theta=0.1$, $0.3$ y $1$, es decir, para barreras de $20$, $6.7$ y $2\,\kT$;
+\item el error crece con $s$ hasta $+22\%$ ($\theta=0.1$, $s=0.81$) y $+23\%$ ($\theta=0.3$, $s=0.62$), porque la barrera $\Delta U_+(s)$ baja;
+\item cerca de $F_c$ la curva de Kramers se dobla hacia cero porque el prefactor $\sqrt{1-s^2}$ se anula: con $s=0.94$ subestima en $3\%$, $31\%$ y $53\%$, y la fórmula deja de existir en $F_c$.
+\end{itemize}
+
+\subsection{Caída de la barrera y límite de validez de Kramers}
+Extraemos la barrera efectiva de la simulación como la pendiente de $\ln\avg\tau$ frente a $1/\theta$ (cinco temperaturas con $\Delta U_+/\kT=4$--$8$ por cada $s$), sin usar la Ec.~\eqref{eq:barreras}. La Fig.~\ref{fig:barrera} y la tabla muestran el resultado.
+
+\begin{center}
+\small
+\begin{tabular}{cccccc}
+\toprule
+$s$ & $1-s$ & $\Delta U_{\rm sim}/U_0$ & pendiente de $\bar\tau_{\rm ex}$ & $\Delta U_+/U_0$ exacta & sim/exacta\\
+\midrule
+0.50 & 0.50 & $0.662\pm0.009$ & 0.674 & 0.685 & 0.967\\
+0.60 & 0.40 & $0.472\pm0.006$ & 0.480 & 0.487 & 0.969\\
+0.70 & 0.30 & $0.307\pm0.004$ & 0.310 & 0.315 & 0.977\\
+0.80 & 0.20 & $0.169\pm0.002$ & 0.168 & 0.170 & 0.993\\
+0.90 & 0.10 & $0.0593\pm0.0007$ & 0.0591 & 0.0599 & 0.990\\
+0.95 & 0.05 & $0.0204\pm0.0003$ & 0.0208 & 0.0211 & 0.967\\
+0.98 & 0.02 & $0.00510\pm0.00007$ & 0.00525 & 0.00532 & 0.959\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+La barrera medida coincide con la exacta dentro de $1$--$4\%$ y con la pendiente del $\tau$ exacto dentro de $\sim2\sigma$. Un ajuste log--log de los siete puntos da $\Delta U\propto(1-s)^{1.511\pm0.005}$ con coeficiente $1.90$, frente a $3/2$ y $4\sqrt2/3=1.886$. La diferencia es sistemática y tiene origen físico: incluso con el $\tau$ exacto, la pendiente queda $1.5\%$ por debajo de $\Delta U$, porque el prefactor del escape depende de la temperatura a través de las correcciones de barrera finita.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.55\textwidth]{fig3_barrera.pdf}
+\caption{Barrera efectiva medida en la simulación (pendiente de $\ln\avg\tau$ frente a $1/\theta$) frente a la barrera exacta, Ec.~\eqref{eq:barreras}, y a la ley asintótica $\tfrac{4\sqrt2}{3}(1-F/F_c)^{3/2}$.}
+\label{fig:barrera}
+\end{figure}
+
+En $s=0.98$ la barrera es solo $0.005\,U_0$. Para un vórtice con $U_0\gg\kT$ siempre existe una franja de fuerzas cerca de $F_c$ donde $\Delta U_+\lesssim\kT$, la separación de escalas se pierde y Kramers falla; en este experimento lo evitamos eligiendo $\theta$ proporcional a la barrera, y el fallo se ve en la curva de velocidad de la Fig.~\ref{fig:vel}.
+
+\pendiente{si quieres el número del fallo de Kramers en $\avg\tau$ a $\theta$ fija cerca de $F_c$ (p.\,ej. $\theta=0.2$, $s=0.3$--$0.98$), hay que correr ese barrido: los datos actuales no lo incluyen.}
+
+\subsection{Trayectorias individuales}
+Con $s=0.48$ y $\Delta U_+/\kT=4.9$ el vórtice pasa largos intervalos atrapado en un pozo y avanza a saltos de un periodo (Fig.~\ref{fig:tray}); en $t=300$ cada trayectoria da entre 9 y 12 saltos, casi todos hacia afuera. Es la imagen microscópica del creep.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{trayectoria_xt.pdf}
+\caption{Cinco trayectorias con $s=0.48$, $\theta=0.15$. Izquierda: potencial washboard. Derecha: $x(t)$; las líneas horizontales marcan los mínimos.}
+\label{fig:tray}
+\end{figure}
+
+% =====================================================================
+\section{Aplicación al púlsar Vela}\label{sec:vela}
+% =====================================================================
+\subsection{Relajación post-glitch en el modelo}
+El superfluido pierde momento angular cuando los vórtices se mueven hacia afuera, y la corteza se frena por el torque externo $|\dot\Omega|$. El desfase evoluciona como
+\begin{equation}
+\frac{d\omega}{dt}=|\dot\Omega|-\frac{2\Omega}{r}\avg v(\omega).
+\end{equation}
+En estado estacionario $\avg v=r|\dot\Omega|/2\Omega$, con desfase $\omega_\infty=s_\infty\omega_{cr}$. Tras un glitch el desfase cae y vuelve al estacionario con tiempo
+\begin{equation}
+\tau_r=\frac{r}{2\Omega\,\partial\avg v/\partial\omega}.
+\end{equation}
+En régimen de Kramers $\avg v\propto e^{-\Delta U/\kT}$, de modo que $\partial\ln\avg v/\partial\omega=-(1/\kT)\,\partial\Delta U/\partial\omega$ y
+\begin{equation}
+\tau_r=\frac{\kT}{|\dot\Omega|\,|\partial\Delta U/\partial\omega|}.
+\end{equation}
+
+\paragraph{Barrera lineal (Alpar \emph{et al.}).} En el modelo de creep no lineal se usa $\Delta U=E_p(1-\omega/\omega_{cr})$~\cite{Alpar1984}, que da
+\begin{equation}
+\tau_{nl}=\frac{\kT\,\omega_{cr}}{E_p\,|\dot\Omega|}.
+\end{equation}
+
+\paragraph{Barrera washboard.} Derivando la Ec.~\eqref{eq:barreras} se obtiene exactamente
+\begin{equation}
+\frac{\partial\Delta U_+}{\partial s}=-U_0\left(\pi-2\arcsin s\right),
+\end{equation}
+y con $E_p=2U_0$ (la barrera a desfase cero)
+\begin{equation}
+\frac{\tau_r^{\rm wash}}{\tau_{nl}}=\frac{2}{\pi-2\arcsin s_\infty},
+\label{eq:factor}
+\end{equation}
+que vale $2/\pi=0.64$ en $s_\infty=0$, $0.95$ en $0.5$, $2.2$ en $0.9$ y $7.1$ en $0.99$. La barrera lineal tiene pendiente constante; la del washboard es más empinada a desfase bajo y se aplana como $\varepsilon^{1/2}$ cerca de $\omega_{cr}$ (Fig.~\ref{fig:vela}a). Los símbolos de la Fig.~\ref{fig:vela}(a) son la pendiente $\theta\,\partial\ln\avg v/\partial f$ calculada con la velocidad exacta de Stratonovich: siguen la predicción de Kramers hasta $s\approx0.6$ y se separan después, por las correcciones de barrera finita.
+
+\subsection{Datos de Vela}
+Usamos los tiempos de relajación $\tau_{nl}$ ajustados por Grover \emph{et al.}~\cite{Grover2026} a cuatro glitches de Vela, con $\dot\nu\approx\SI{-1.555e-11}{Hz/s}$. Son parámetros de ajuste publicados, no tiempos de llegada de pulsos.
+
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Glitch & $\tau_{nl}$ (días) & $\kT\omega_{cr}/E_p$ (barrera lineal, rad/s) & washboard, $s_\infty=0.9$\\
+\midrule
+2016 (MJD 57734) & 61.1 & $5.2\times10^{-4}$ & $2.3\times10^{-4}$\\
+2019 (MJD 58517) & 22.3 & $1.9\times10^{-4}$ & $8.5\times10^{-5}$\\
+2021 (MJD 59417) & 212.7 & $1.8\times10^{-3}$ & $8.1\times10^{-4}$\\
+2024 (MJD 60430) & 255.0 & $2.1\times10^{-3}$ & $9.7\times10^{-4}$\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig4_vela.pdf}
+\caption{(a) Respuesta del creep al desfase: washboard (línea), barrera lineal de Alpar (discontinua) y velocidad exacta de Stratonovich para $\theta=0.05$ y $0.1$ (símbolos). (b) $\kT\omega_{cr}/E_p$ inferido de los $\tau_{nl}$ observados en cuatro glitches de Vela~\cite{Grover2026}. Símbolos: barrera lineal; líneas: washboard en función del desfase estacionario $s_\infty$.}
+\label{fig:vela}
+\end{figure}
+
+Con la barrera lineal, el $\tau_{nl}$ observado fija directamente $\kT\omega_{cr}/E_p\sim10^{-4}$--$10^{-3}$\,rad/s. Con el washboard, la misma observación fija esa combinación solo hasta el factor $(\pi-2\arcsin s_\infty)/2$ (Fig.~\ref{fig:vela}b): un $57\%$ mayor si el sistema opera lejos del umbral y hasta un orden de magnitud menor si opera cerca de $\omega_{cr}$, que es justo donde el creep es apreciable (Sec.~\ref{sec:discusion}). La forma microscópica del potencial de anclaje no es un detalle: cambia lo que se infiere de las observaciones.
+
+\pendiente{revisar que los $\tau_{nl}$ y $\dot\nu$ de la tabla coincidan con las Tablas I y II del artículo de Grover \emph{et al.}, y confirmar la revista y el año de la versión publicada.}
+
+% =====================================================================
+\section{Discusión}\label{sec:discusion}
+% =====================================================================
+\subsection{Dónde vale Kramers}
+Kramers acierta la dependencia exponencial en todos los casos, pero su prefactor solo es fiable con barreras altas. Con $\Delta U_+\gtrsim6\,\kT$ el error en $\avg\tau$ queda en $10\%$ o menos; con $\Delta U_+\approx2\,\kT$ llega al $17$--$27\%$, y en $\avg v$ al $36\%$. Dos efectos lo explican:
+\begin{enumerate}
+\item \textbf{Correcciones de barrera finita.} Kramers aproxima pozo y cima por parábolas y supone equilibrio local en el pozo (Sec.~\ref{sec:escalas}). Las correcciones son de orden $\kT/\Delta U$ y hacen el escape real más lento que la predicción.
+\item \textbf{Caída de la barrera con $F$.} Cerca de $F_c$ la barrera cae como $(1-F/F_c)^{3/2}$ y el prefactor como $(1-F/F_c)^{1/2}$. Aunque $U_0\gg\kT$, siempre existe una franja de fuerzas con $\Delta U_+\lesssim\kT$ donde se pierde la separación de escalas y la teoría falla.
+\end{enumerate}
+\textbf{Respuesta a la pregunta de investigación:} Kramers predice $\avg\tau$ y $\avg v$ sin parámetros libres, con errores de $10\%$ o menos, cuando $\Delta U_+(F)\gtrsim6\,\kT$. Fuera de ese régimen hace falta la solución exacta de Fokker--Planck (primer paso o Stratonovich), que la simulación reproduce.
+
+\subsection{Conexión con la estrella de neutrones}
+En la corteza interna la energía de anclaje por sitio es del orden de $\SI{1}{MeV}$ y $\kT\approx\SI{9}{keV}$ a $T=\SI{e8}{K}$, así que $U_0/\kT\sim100$. Con esa barrera un vórtice con $F$ pequeña no se movería en la edad del universo: el factor $e^{-2U_0/\kT}$ de la Ec.~\eqref{eq:sinh} es del orden de $e^{-200}$. El creep solo es apreciable si la fuerza de Magnus reduce la barrera efectiva a unas decenas de $\kT$, es decir, si el desfase $\omega$ está muy cerca de $\omega_{cr}$~\cite{Alpar1984}. En ese régimen la forma sinh ya no vale y manda la barrera completa, cuya caída~\eqref{eq:ley32} controla cómo depende $\avg v$ de $\omega$. La sensibilidad exponencial de $\avg v$ a $\omega$ hace que el creep actúe como un regulador que mantiene $\omega$ ligeramente por debajo de $\omega_{cr}$.
+
+Con $\avg v$, la Ec.~\eqref{eq:frenado} da la tasa de frenado del superfluido. Un glitch ocurre cuando una perturbación empuja $\omega$ por encima de $\omega_{cr}$ y los vórtices se desanclan en masa; entre glitches, el creep térmico estudiado aquí relaja el sistema.
+
+\pendiente{citar una fuente para $U_0\sim\SI{1}{MeV}$ por sitio (por ejemplo, la revisión de Haskell y Melatos, Int.~J.~Mod.~Phys.~D \textbf{24}, 1530008 (2015)) y verificar el valor.}
+
+\subsection{Limitaciones}
+\begin{itemize}
+\item \textbf{Una dimensión y un vórtice.} Los vórtices reales son líneas flexibles que se anclan en muchos sitios a la vez e interactúan entre sí; el escape puede ocurrir por nucleación de un doblez (\emph{kink}) en lugar de un salto rígido.
+\item \textbf{Potencial sinusoidal.} La forma real del potencial de anclaje depende de la densidad y de la interacción nuclear; el coseno solo fija las escalas $U_0$ y $a$. La Sec.~\ref{sec:vela} muestra que esa forma sí importa para lo que se infiere de las observaciones.
+\item \textbf{Régimen sobreamortiguado.} Despreciamos la inercia del vórtice y la componente de Magnus perpendicular al movimiento, que en 2D produce un desplazamiento transversal.
+\item \textbf{Sesgo numérico.} Euler--Maruyama con $\Delta t=10^{-3}$ deja un sesgo del $2\%$ en la varianza en el pozo y de $\lesssim2\%$ en $\avg\tau$, pequeño frente a las diferencias con Kramers que se quieren medir.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusiones}
+% =====================================================================
+\begin{enumerate}
+\item Una ecuación de Langevin sobreamortiguada en un potencial washboard, integrada con Euler--Maruyama y $\Delta t=10^{-3}$, reproduce sin ajustes la distribución de Boltzmann (desviación $\le1.5\%$ del pico), el tiempo medio de primer paso exacto (22 de 24 puntos dentro de $2\sigma$) y la velocidad exacta de Stratonovich (75 puntos dentro de $\sim2\sigma$). La temperatura del modelo es la amplitud del ruido, y la relación de fluctuación--disipación la identifica con la del baño.
+\item Con $F\neq0$ no existe equilibrio global: el estado estacionario lleva una corriente $J$ con $\avg v=Ja$. Una barrera alta solo garantiza equilibrio local dentro de cada pozo, por separación de escalas de tiempo.
+\item Kramers reproduce la dependencia exponencial, pero su prefactor tiene error de $10\%$ o menos solo cuando $\Delta U_+\gtrsim6\,\kT$, y de $17$--$36\%$ con barreras de $2\,\kT$. Cerca del desanclaje su prefactor se anula y la predicción se vuelve cualitativamente errónea.
+\item La barrera medida en la simulación cae como $(1-F/F_c)^{1.511\pm0.005}$, compatible con la ley $3/2$ una vez incluida la corrección de barrera finita. Es justo el régimen relevante para el creep en estrellas de neutrones, donde $U_0\sim100\,\kT$.
+\item Para Vela, la forma washboard de la barrera hace que el tiempo de relajación post-glitch fije $\kT\omega_{cr}/E_p$ solo hasta un factor $(\pi-2\arcsin s_\infty)/2$, que va de $1.6$ a menos de $0.15$.
+\end{enumerate}
+El siguiente paso natural es tratar el vórtice como una línea elástica anclada en muchos sitios.
+
+% =====================================================================
+\appendix
+\section{Código y reproducibilidad}\label{app:codigo}
+% =====================================================================
+\begin{itemize}
+\item \texttt{sim/modelo.py}: fórmulas analíticas (barreras, Kramers, $\tau$ exacto, velocidad de Stratonovich, Boltzmann).
+\item \texttt{sim/simulador.py}: Euler--Maruyama con Numba (trayectorias, histograma plegado, primer paso).
+\item \texttt{sim/experimentos.py}: experimentos A--F; cada uno escribe un \texttt{.npz} en \texttt{datos/} con parámetros y semilla.
+\item \texttt{sim/figuras.py}: lee \texttt{datos/} y escribe \texttt{figuras/}.
+\item \texttt{sim/vela.py}: análisis de la Sec.~\ref{sec:vela}.
+\item \texttt{sim/test\_modelo.py}: pruebas rápidas con \texttt{pytest}.
+\end{itemize}
+Con Docker: \texttt{docker build -t creep .} y \texttt{docker run --rm -v "\$\{PWD\}:/proyecto" creep sh -c "python experimentos.py todo \&\& python figuras.py"}. La corrida completa tarda unos minutos.
+
+% =====================================================================
+\begin{thebibliography}{99}
+\bibitem{Reif} F.~Reif, \emph{Fundamentals of Statistical and Thermal Physics} (McGraw-Hill, 1965), cap.~15.
+\bibitem{AndersonItoh1975} P.~W. Anderson y N.~Itoh, \emph{Pulsar glitches and restlessness as a hard superfluidity phenomenon}, Nature \textbf{256}, 25 (1975).
+\bibitem{Alpar1984} M.~A. Alpar, P.~W. Anderson, D.~Pines y J.~Shaham, \emph{Vortex creep and the internal temperature of neutron stars. I. General theory}, Astrophys. J. \textbf{276}, 325 (1984).
+\bibitem{Kramers1940} H.~A. Kramers, \emph{Brownian motion in a field of force and the diffusion model of chemical reactions}, Physica \textbf{7}, 284 (1940).
+\bibitem{HTB1990} P.~Hänggi, P.~Talkner y M.~Borkovec, \emph{Reaction-rate theory: fifty years after Kramers}, Rev. Mod. Phys. \textbf{62}, 251 (1990).
+\bibitem{Risken} H.~Risken, \emph{The Fokker--Planck Equation}, 2.ª ed. (Springer, 1989), cap.~11.
+\bibitem{Gardiner} C.~W. Gardiner, \emph{Handbook of Stochastic Methods} (Springer, 1985).
+\bibitem{KloedenPlaten} P.~E. Kloeden y E.~Platen, \emph{Numerical Solution of Stochastic Differential Equations} (Springer, 1992).
+\bibitem{Grover2026} H.~Grover, E.~Gügercinoğlu, B.~C. Joshi, M.~A. Krishnakumar, S.~Desai, P.~Arumugam y D.~Bandyopadhyay, \emph{Post-glitch recovery and the neutron star structure: the Vela pulsar}, Publ. Astron. Soc. Aust., doi:10.1017/pasa.2026.10155; arXiv:2506.02100.
+\end{thebibliography}
+
+\end{document}
